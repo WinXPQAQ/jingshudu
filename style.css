@@ -4,3 +4,12 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .checkpoint-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px}.checkpoint-controls button{font-size:13px;flex-shrink:0}.checkpoint-controls span{font-size:11px;color:var(--muted)}
+.cell.mark-1{color:#285999;background:#edf3fb}.cell.mark-2{color:#b5581f;background:#fbf2ea}.cell.mark-3{color:#7a3f8c;background:#f6eef9}
+.cell.mark-1.affected,.cell.mark-2.affected,.cell.mark-3.affected{background:#e7eee5}.cell.mark-1.match,.cell.mark-2.match,.cell.mark-3.match{background:#d9e7d4}.cell.mark-1.selected,.cell.mark-2.selected,.cell.mark-3.selected{background:#bfd5bd}.cell.mark-1.conflict,.cell.mark-2.conflict,.cell.mark-3.conflict{background:#fae3dc;color:#aa4236}.cell.mark-1.selected.conflict,.cell.mark-2.selected.conflict,.cell.mark-3.selected.conflict{background:#efc7b9}
+.cell.mark-1::after,.cell.mark-2::after,.cell.mark-3::after{content:'';position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;pointer-events:none}
+.cell.mark-1::after{background:#3b74be}.cell.mark-2::after{background:#d67332}.cell.mark-3::after{background:#9858ab}
+.color-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;min-height:36px}.color-label{font-size:12px;color:var(--muted)}.color-swatches{display:flex;align-items:center;gap:6px}
+.color-swatch{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid transparent;padding:0;transition:border-color .15s,background .15s}.color-swatch:hover{background:#e7eddf}.color-swatch::before{content:'';width:16px;height:16px;border-radius:50%;background:var(--swatch);display:block}.color-swatch[aria-pressed=true]{border-color:var(--swatch);background:#fffef9;box-shadow:inset 0 0 0 1px var(--swatch)}
+.mini-outline{border:1px solid #cbd3c6;border-radius:8px;min-height:32px;padding:4px 11px;font-size:12px;background:#fafbf550;flex-shrink:0}.mini-outline:hover:not(:disabled){background:#e7eddf}#clear-color:hover:not(:disabled){background:#fae3dc;border-color:#d8a89d;color:#8e3429}
+.keypad[data-pen="1"] .number-key{background:#e3ecf8;color:#285999}.keypad[data-pen="2"] .number-key{background:#f7e8da;color:#b5581f}.keypad[data-pen="3"] .number-key{background:#efe3f4;color:#7a3f8c}
+@media(max-width:760px){.color-controls{margin-top:8px;gap:6px}.cell.mark-1::after,.cell.mark-2::after,.cell.mark-3::after{top:3px;right:3px;width:4px;height:4px}}
