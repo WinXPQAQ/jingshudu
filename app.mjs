@@ -1,11 +1,11 @@
-import {LEVELS,createGame,conflicts,finishedDigits,complete,edit,undo,influence,validateSave,choosePuzzle,puzzleId,validateSeen,canCheckpoint,setCheckpoint,restoreCheckpoint} from './core.mjs';
+import {LEVELS,createGame,transformPuzzle,historyId,conflicts,finishedDigits,complete,edit,undo,influence,validateSave,choosePuzzle,puzzleId,validateSeen,canCheckpoint,setCheckpoint,restoreCheckpoint} from './core.mjs';
 const $=id=>document.getElementById(id),SAVE='jingsudoku-web-v1',PREF='jingsudoku-web-preferences',HISTORY='jingsudoku-web-seen-v1';
 let seen=new Set(),pendingSeen=null,historyBlocked=false;
 let game,corpus,selected=-1,noteMode=false,enhanced=false,pendingImport=null,saveFailed=false;
 const cells=[],keys=[];
 let checkpointGame=null;
 function notice(s){$('notice').textContent=s;}
-function rememberGame(){if(!game)return;seen.add(puzzleId(game.givens.join('')));if(historyBlocked)return;try{localStorage.setItem(HISTORY,JSON.stringify([...seen]));}catch{notice('已玩题目记录无法保存，关闭后可能重复，请导出备份。');}}
+function rememberGame(){if(!game)return;seen.add(historyId(game));if(historyBlocked)return;try{localStorage.setItem(HISTORY,JSON.stringify([...seen]));}catch{notice('已玩题目记录无法保存，关闭后可能重复，请导出备份。');}}
 function persist(){try{localStorage.setItem(SAVE,JSON.stringify(game));saveFailed=false;$('save-status').textContent='进度已保存在这台设备';}catch{saveFailed=true;$('save-status').textContent='无法自动保存，请导出备份';notice('浏览器无法保存进度，请在「存档与备份」中导出。');}}
 function render(){
  if(!game)return;
@@ -40,7 +40,7 @@ for(let i=0;i<81;i++){
  cell.addEventListener('click',()=>{selected=i;if(!saveFailed)notice('');render();});$('board').append(cell);cells.push(cell);
 }
 for(let n=1;n<=9;n++){const key=document.createElement('button');key.className='number-key';key.textContent=n;key.setAttribute('aria-label',`输入 ${n}`);key.onclick=()=>enter(n);$('keypad').append(key);keys.push(key);}
-LEVELS.forEach((label,d)=>{const b=document.createElement('button');b.className='difficulty-option';b.dataset.level=d;const text=document.createElement('span');text.textContent=label;const dots=document.createElement('small');dots.textContent='●'.repeat(d+1)+'○'.repeat(4-d);dots.setAttribute('aria-hidden','true');b.append(text,dots);b.onclick=()=>{try{for(const id of validateSeen(JSON.parse(localStorage.getItem(HISTORY)||'[]')))seen.add(id);}catch{historyBlocked=true;}if(!corpus){notice('题库尚未加载，请联网后重试。');return;}if(historyBlocked){notice('已玩记录无法读取，请先导出备份或恢复有效记录，避免重复选题。');return;}const next=choosePuzzle(corpus,d,game?.givens.join(''),seen);if(!next){$('difficulty-dialog').close();notice('这个难度的题已全部玩过，试试其他难度吧。');return;}game=createGame(next,d);selected=-1;noteMode=false;notice('');persist();rememberGame();render();$('difficulty-dialog').close();};$('difficulty-options').append(b);});
+LEVELS.forEach((label,d)=>{const b=document.createElement('button');b.className='difficulty-option';b.dataset.level=d;const text=document.createElement('span');text.textContent=label;const dots=document.createElement('small');dots.textContent='●'.repeat(d+1)+'○'.repeat(4-d);dots.setAttribute('aria-hidden','true');b.append(text,dots);b.onclick=()=>{try{for(const id of validateSeen(JSON.parse(localStorage.getItem(HISTORY)||'[]')))seen.add(id);}catch{historyBlocked=true;}if(!corpus){notice('题库尚未加载，请联网后重试。');return;}if(historyBlocked){notice('已玩记录无法读取，请先导出备份或恢复有效记录，避免重复选题。');return;}const next=choosePuzzle(corpus,d,game?historyId(game):null,seen);if(!next){$('difficulty-dialog').close();notice('这个难度的题已全部玩过，试试其他难度吧。');return;}game=createGame(transformPuzzle(next),d,puzzleId(next));selected=-1;noteMode=false;notice('');persist();rememberGame();render();$('difficulty-dialog').close();};$('difficulty-options').append(b);});
 $('set-checkpoint').onclick=()=>{if(!game||!canCheckpoint(game)||game.checkpoint||complete(game))return;checkpointGame=game;open('checkpoint-dialog');};
 $('confirm-checkpoint').onclick=()=>{
  if(checkpointGame!==game){$('checkpoint-dialog').close();notice('当前游戏已变化，请重新建立检查点。');return;}
@@ -76,7 +76,7 @@ async function init(){
  try{seen=validateSeen(JSON.parse(localStorage.getItem(HISTORY)||'[]'));}catch{historyBlocked=true;notice('已玩记录无法读取，已暂停选新题以避免重复；当前局仍可继续。');}
  try{enhanced=JSON.parse(localStorage.getItem(PREF)||'{}').enhanced===true;const raw=localStorage.getItem(SAVE);if(raw)game=validateSave(JSON.parse(raw));}catch{notice('旧存档无法读取或存储不可用，可以重新开局或导入备份。');}
  if(game){rememberGame();render();}
- try{const response=await fetch('./puzzles.json');if(!response.ok)throw Error('题库加载失败');corpus=await response.json();if(!Array.isArray(corpus)||corpus.length!==5||!corpus.every(a=>Array.isArray(a)&&a.length&&a.every(p=>/^[0-9]{81}$/.test(p))))throw Error('题库格式错误');if(!game){const next=choosePuzzle(corpus,0,null,seen);if(!next||historyBlocked)throw Error('无法选新题');game=createGame(next,0);rememberGame();persist();}$('new-game').disabled=historyBlocked;render();}
+ try{const response=await fetch('./puzzles.json');if(!response.ok)throw Error('题库加载失败');corpus=await response.json();if(!Array.isArray(corpus)||corpus.length!==5||!corpus.every(a=>Array.isArray(a)&&a.length&&a.every(p=>/^[0-9]{81}$/.test(p))))throw Error('题库格式错误');if(!game){const next=choosePuzzle(corpus,0,null,seen);if(!next||historyBlocked)throw Error('无法选新题');game=createGame(transformPuzzle(next),0,puzzleId(next));rememberGame();persist();}$('new-game').disabled=historyBlocked;render();}
  catch{notice('题库未能加载。请联网后刷新；已有存档仍可继续。');if(!game){$('board').setAttribute('aria-label','题库加载失败');$('undo').disabled=$('erase').disabled=$('notes').disabled=true;keys.forEach(k=>k.disabled=true);}}
  $('export').disabled=!game;
  if('serviceWorker' in navigator){

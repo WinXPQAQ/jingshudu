@@ -1,40 +1,58 @@
-# 50,000-puzzle corpus generation and acceptance
+# 10,000-puzzle independent corpus generation and verification (v0.4.0)
 
 ## Reproducible algorithm
 
-Compile `g++ -std=c++17 -O3 tools/corpus.cpp -o corpus`.
-`corpus generate N SEED SEED_DIRECTORY OUTPUT_DIRECTORY` writes N puzzles per tier and a ratings CSV. The seed directory uses 0.txt–4.txt and optional prevalidated extra3.txt/extra4.txt. These are puzzle boards, not solutions. Fixed random seeds and input seed files make an individual worker reproducible on the same standard-library implementation.
+Compile `tools/corpus.cpp` (portable C++17, zero external dependencies):
 
-Candidates come from random complete-board generation followed by uniqueness-preserving clue removal, or from adding true clues and relocating/removing clues in existing puzzles. This is actual clue-set mutation, not filling quotas by renaming digits or rotating boards. Some generated puzzles share underlying solution structures. Each accepted puzzle is checked for exactly one solution, and all logic placements/eliminations are checked against that independently enumerated unique solution.
+```sh
+# Linux
+g++ -std=c++17 -O3 -pthread tools/corpus.cpp -o /tmp/corpus
+# macOS (if default SDK conflicts with CLT linker, add -isysroot /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk)
+g++ -std=c++17 -O3 -pthread -isysroot /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk tools/corpus.cpp -o /tmp/corpus
+```
 
-The full logical solver supports singles, hidden singles, locked candidates, naked/hidden pairs and triples, X-Wing, XY-Wing, Swordfish and XY chains up to length 10. The highest applied technique determines the starting tier; two effective Swordfish steps raise it to the top tier, matching the previous policy. Technique order remains a reproducible heuristic, not a proof of globally minimal logical difficulty. A chain search budget rejects unclassified puzzles; it never treats timeout as a hard rating.
+Self-test full-group solution canonicalization invariance:
 
-## Binary-branch acceptance rule
+```sh
+/tmp/corpus selftest
+```
 
-The basic engine uses naked singles, hidden singles, locked candidates, naked pairs and hidden pairs, repeatedly to a fixed point. No triples, wings, fish or chains.
+Generate a fresh corpus with zero seed files and zero clue-set mutation/cloning:
 
-1. If basic logic finishes, cap the tier at 很难 (index 1).
-2. Otherwise enumerate **every** bivalue cell at that fixed point. Choose its correct value (known from the already-verified unique solution), then run only basic logic to a fixed point again.
-3. If any such branch finishes, cap the tier at 非常难 (index 2).
-4. 超级难 and 无敌难 must have no zero- or one-branch successful path under this model, in addition to passing the original logical technique rating.
+```sh
+/tmp/corpus generate 2000 20261204 12 /tmp/jingshudu-raw
+python3 tools/merge-corpus.py --per-tier 2000 --version 0.4.0 --seeds 20261204 --output /tmp/jingshudu-merged /tmp/jingshudu-raw
+node tools/verify-corpus.mjs /tmp/jingshudu-merged/puzzles.json 0 1 /tmp/jingshudu-merged/independent-verification.json
+```
 
-`binaryFloor: 2` means the successful binary-assumption depth has a proven lower bound of 2, **not** that exact depth is 2. It does not count failed branches, guesses explored, or DFS node visits. If no bivalue exists at the fixed point, there is no one-binary-assumption shortcut either; the original advanced logical solver must still solve it for inclusion. This is threshold-complete enumeration for the requested condition; a full DFS beyond depth 1 is unnecessary to prove the lower bound.
+### Zero-cloning & exact canonical solution deduplication
+
+- Every candidate puzzle is created from an independent random terminal board (`fresh_board`) followed by uniform random-order uniqueness-preserving minimal clue removal (`dig_minimal`).
+- Every accepted puzzle's 81-cell unique solution is reduced to its **exact min-lex canonical form** over the full Sudoku symmetry group (`2 × 6^4 × 6^4 × 9!`: transpose, band/stack permutations, within-band/stack row/col permutations, and digit relabeling).
+- Global deduplication across all 5 tiers enforces `uniqueCanonicalSolutionsGlobal === totalPuzzles` (no two puzzles in the entire bank share an isomorphic solution).
+
+### 23 pure-logic techniques & 5-tier joint rating
+
+The solver checks every deduction against the independently enumerated unique solution (`sound == true`, zero uniqueness-rectangle assumptions):
+
+- **Band 0 (Basic)**: Naked/Hidden Single (weight 2), Locked Candidates (15), Naked Pair (25), Hidden Pair (35)
+- **Band 1 (Intermediate)**: Naked/Hidden Triple (55/70), Naked/Hidden Quad (90/110), X-Wing (120), Skyscraper (120), 2-String Kite (130), Empty Rectangle (140)
+- **Band 2 (Wings & Fish)**: W-Wing (170), XY-Wing (180), XYZ-Wing (200), Finned X-Wing (190), Swordfish (240)
+- **Band 3 (Short/Medium Chains)**: X-Chain 3–6 strong links (260), XY-Chain len 4–5 (280), General AIC 2–3 strong links Type 1/2 (300), Jellyfish (340)
+- **Band 4 (Deep Chains)**: XY-Chain len 6–12 (420), General AIC 4–7 strong links Type 1/2 (460)
+
+Combined with `binaryFloor` (0 = solved by basic alone; 1 = some single correct bivalue branch finishes under basic; 2 = no 0/1-branch shortcut):
+
+- **Tier 0 (难)**: `binaryFloor == 0`, requires at least Locked/Pair (rejects pure singles), `nonSingle >= 2`, `score ∈ [150, 280]`
+- **Tier 1 (很难)**: `binaryFloor == 1`, `maxBand == 1`, `nonBasic >= 1`, `score ∈ [260, 580]`
+- **Tier 2 (非常难)**: `binaryFloor == 1`, `maxBand ∈ {2, 3}`, `nonBasic >= 2`, `score ∈ [550, 1400]`
+- **Tier 3 (超级难)**: `binaryFloor >= 2`, `maxBand >= 2`, `nonBasic >= 3`, `highSteps >= 2`, `score ∈ [1000, 2600)`
+- **Tier 4 (无敌难)**: `binaryFloor >= 2`, `maxBand == 4`, `chainSteps >= 3`, `deepSteps >= 1`, `score >= 2800`
 
 ## Independent verification
 
-`node tools/verify-corpus.mjs puzzles.json SHARD SHARDS` uses a separately implemented JavaScript solver. It checks unique solutions for every puzzle and **both** branches of every bivalue cell for both highest tiers. Any zero/one-branch completion rejects the release. The JS basic operation order differs from the generator's, providing another check against order-sensitive loopholes.
-
-`tools/merge-corpus.py` checks global duplicates and a canonical key under digit relabeling and the eight geometric square symmetries. This does not claim full equivalence detection under every legal Sudoku row/band/column/stack permutation. Those transformations are not used to generate extra entries.
-
-Only original clues are shipped in puzzles.json. Solutions and per-puzzle proof metrics are not needed by the game UI.
-
-## Released bank reproduction
-
-Use the tracked tools/seeds directory. Run four workers with N=3000 and random seeds 20262000, 20262001, 20262002, 20262003, each to a separate output directory. Then merge in that order:
-
-```sh
-python tools/merge-corpus.py --output corpus-merged worker0 worker1 worker2 worker3
-node tools/verify-corpus.mjs corpus-merged/puzzles.json
-```
-
-The release merge caps each tier at 10,000 entries, producing exactly 50,000. Its board SHA-256 and aggregate demotions are recorded in corpus-report.json.
+`tools/verify-corpus.mjs` independently checks:
+1. Unique solution for all 10,000 puzzles and global uniqueness of all 10,000 solutions.
+2. Tier 0 is basic-solvable yet NOT solvable by pure singles alone.
+3. Tiers 1–2 have `binaryFloor === 1`; Tiers 3–4 have `binaryFloor === 2` (testing BOTH branches of every bivalue cell at the basic fixed point).
+4. Spatial uniformity: every cell clue rate in every tier lies in `[15%, 45%]`, and corner outer-3-empty spread across `TL/TR/BL/BR` is `<= 10%`.

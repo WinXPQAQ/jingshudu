@@ -1,6 +1,17 @@
 export const LEVELS=['难','很难','非常难','超级难','无敌难'];
 export const peers=Array.from({length:81},(_,i)=>Array.from({length:81},(_,j)=>j).filter(j=>i!==j&&(Math.floor(i/9)===Math.floor(j/9)||i%9===j%9||(Math.floor(i/27)===Math.floor(j/27)&&Math.floor(i%9/3)===Math.floor(j%9/3)))));
-export function createGame(puzzle,level){return {version:1,level,givens:[...puzzle].map(Number),values:[...puzzle].map(Number),notes:Array(81).fill(0),history:[]};}
+function shuffled(list,rng){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+export function transformPuzzle(puzzle,rng=Math.random){
+ const transpose=rng()<0.5;
+ const rows=shuffled([0,1,2],rng).flatMap(b=>shuffled([0,1,2],rng).map(k=>b*3+k));
+ const cols=shuffled([0,1,2],rng).flatMap(s=>shuffled([0,1,2],rng).map(k=>s*3+k));
+ const digits=[0,...shuffled([1,2,3,4,5,6,7,8,9],rng)];
+ let out='';
+ for(let r=0;r<9;r++)for(let c=0;c<9;c++){const sr=rows[r],sc=cols[c],src=transpose?sc*9+sr:sr*9+sc;out+=digits[Number(puzzle[src])];}
+ return out;
+}
+export function createGame(puzzle,level,sourceId){const g={version:1,level,givens:[...puzzle].map(Number),values:[...puzzle].map(Number),notes:Array(81).fill(0),history:[]};if(sourceId!==undefined)g.sourceId=sourceId;return g;}
+export function historyId(g){return g.sourceId??puzzleId(g.givens.join(''));}
 export function conflicts(g){return new Set(g.values.flatMap((v,i)=>v&&peers[i].some(j=>g.values[j]===v)?[i]:[]));}
 export function finishedDigits(g){const bad=conflicts(g);return Array.from({length:9},(_,i)=>i+1).filter(n=>g.values.filter(v=>v===n).length===9&&!g.values.some((v,i)=>v===n&&bad.has(i)));}
 export function complete(g){return g.values.every(Boolean)&&conflicts(g).size===0;}
@@ -26,12 +37,14 @@ export function validateSave(data){
  const validState=s=>s&&array(s.values,9)&&array(s.notes,1022)&&s.notes.every((n,i)=>(n&1)===0&&(!s.values[i]||n===0))&&data.givens.every((n,i)=>!n||s.values[i]===n);
  if(!validState(data)||!Array.isArray(data.history)||data.history.length>300||!data.history.every(validState))throw Error('游戏进度数据不正确');
  if(data.checkpoint!==undefined&&(!canCheckpoint(data)||!validState(data.checkpoint)))throw Error('检查点数据不正确');
- return {...(data.checkpoint===undefined?{}:{checkpoint:{values:[...data.checkpoint.values],notes:[...data.checkpoint.notes]}}),version:1,level:data.level,givens:[...data.givens],values:[...data.values],notes:[...data.notes],history:data.history.map(s=>({values:[...s.values],notes:[...s.notes]}))};
+ if(data.sourceId!==undefined&&(typeof data.sourceId!=='string'||!/^[0-9a-f]{16}$/.test(data.sourceId)))throw Error('题目来源标识不正确');
+ return {...(data.sourceId===undefined?{}:{sourceId:data.sourceId}),...(data.checkpoint===undefined?{}:{checkpoint:{values:[...data.checkpoint.values],notes:[...data.checkpoint.notes]}}),version:1,level:data.level,givens:[...data.givens],values:[...data.values],notes:[...data.notes],history:data.history.map(s=>({values:[...s.values],notes:[...s.notes]}))};
 }
 // Stable 64-bit identifier, with collisions checked for every bundled puzzle.
 export function puzzleId(puzzle){let a=2166136261,b=2246822507;for(let i=0;i<puzzle.length;i++){const c=puzzle.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489909);}return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}
 export function validateSeen(ids){if(!Array.isArray(ids)||ids.length>100000||!ids.every(id=>typeof id==='string'&&/^[0-9a-f]{16}$/.test(id)))throw Error('已玩题目记录格式不正确');return new Set(ids);}
 export function choosePuzzle(corpus,level,current,seen=new Set()){
- const pool=corpus[level].filter(p=>p!==current&&!seen.has(puzzleId(p)));
+ const currentId=typeof current==='string'?(/^[0-9a-f]{16}$/.test(current)?current:puzzleId(current)):null;
+ const pool=corpus[level].filter(p=>{const id=puzzleId(p);return p!==current&&id!==currentId&&!seen.has(id);});
  return pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
 }

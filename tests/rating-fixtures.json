@@ -1,30 +1,56 @@
 [
   {
-    "label": "basic",
-    "puzzle": "002900000030750020015000006800600000090000000004230000020060708006008300000010000",
-    "logicTier": "0",
-    "binaryFloor": "0",
-    "finalTier": "0"
+    "label": "rejected-singles-only",
+    "puzzle": "530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+    "maxBand": 0,
+    "maxTechName": "Single",
+    "score": 102,
+    "binaryFloor": 0,
+    "finalTier": -1
   },
   {
-    "label": "demoted",
-    "puzzle": "002104000040005003037200000008000900009306070000001400000000840006089000000600001",
-    "logicTier": "3",
-    "binaryFloor": "1",
-    "finalTier": "2"
+    "label": "tier0-hard",
+    "puzzle": "000000000000004309819005000704030000000540900080000100200100407061020500005000003",
+    "maxBand": 0,
+    "maxTechName": "NakedPair",
+    "score": 197,
+    "binaryFloor": 0,
+    "finalTier": 0
   },
   {
-    "label": "master",
-    "puzzle": "002030009000005003007200000008040000409306100070001400090000006006480000000600091",
-    "logicTier": "3",
-    "binaryFloor": "2",
-    "finalTier": "3"
+    "label": "tier1-very-hard",
+    "puzzle": "000000000000000921008070000070320000000040070401600050507800200203000500100003009",
+    "maxBand": 1,
+    "maxTechName": "Skyscraper",
+    "score": 339,
+    "binaryFloor": 1,
+    "finalTier": 1
   },
   {
-    "label": "extreme",
-    "puzzle": "002030080040005603007000000008040900000306070000091460090000006000089000000600001",
-    "logicTier": "4",
-    "binaryFloor": "2",
-    "finalTier": "4"
+    "label": "tier2-expert",
+    "puzzle": "000000000000000908007059620000008590670100000090064010048001000030400072200000005",
+    "maxBand": 3,
+    "maxTechName": "XY-Chain(4-5)",
+    "score": 755,
+    "binaryFloor": 1,
+    "finalTier": 2
+  },
+  {
+    "label": "tier3-master",
+    "puzzle": "000000000000700801020500070349002006000900000010004002204000300007203005060090700",
+    "maxBand": 3,
+    "maxTechName": "AIC(2-3)",
+    "score": 1512,
+    "binaryFloor": 2,
+    "finalTier": 3
+  },
+  {
+    "label": "tier4-extreme",
+    "puzzle": "000000000000070300100052000002500070000900000050004200030710809007009406206000003",
+    "maxBand": 4,
+    "maxTechName": "AIC(4-7)",
+    "score": 3114,
+    "binaryFloor": 2,
+    "finalTier": 4
   }
 ]
